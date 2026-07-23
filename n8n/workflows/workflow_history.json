@@ -1,0 +1,83 @@
+{
+  "id": "wf04HistoryRiwayat",
+  "name": "04 - Riwayat Deteksi",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "history",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "history-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8000/history/",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "history-fetch",
+      "name": "Fetch History Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const records = $input.all().map(function(i) { return i.json; });\nreturn [{ json: { records: records } }];"
+      },
+      "id": "history-aggregate",
+      "name": "Aggregate Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [710, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json.records) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/json" }
+            ]
+          }
+        }
+      },
+      "id": "history-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [940, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Fetch History Backend", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch History Backend": {
+      "main": [
+        [{ "node": "Aggregate Records", "type": "main", "index": 0 }]
+      ]
+    },
+    "Aggregate Records": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

@@ -1,0 +1,90 @@
+services:
+
+  frontend:
+    build: ./frontend
+    container_name: damage_frontend
+    mem_limit: 500m
+    ports:
+      - "8501:8501"
+    environment:
+      - N8N_WEBHOOK_DETECT=http://n8n:5678/webhook/detect
+      - N8N_WEBHOOK_PDF=http://n8n:5678/webhook/generate-pdf
+      - N8N_WEBHOOK_REPORT=http://n8n:5678/webhook/send-report
+      - N8N_WEBHOOK_HISTORY=http://n8n:5678/webhook/history
+    depends_on:
+      - backend
+      - n8n
+    volumes:
+      - ./frontend:/app
+    networks:
+      - damage_net
+
+  backend:
+    build: ./backend
+    container_name: damage_backend
+    mem_limit: 1g
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+      - ./backend/app/ml/weights:/app/app/ml/weights
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - damage_net
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: damage_n8n
+    mem_limit: 700m
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-0.0.0.0}
+      - N8N_PORT=${N8N_PORT:-5678}
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:-changeme}
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_DB:-n8n}
+      - DB_POSTGRESDB_USER=${POSTGRES_USER:-n8n}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - WEBHOOK_URL=http://localhost:5678
+      - N8N_API_KEY=damage-n8n-apikey-2024
+      - N8N_PAYLOAD_SIZE_MAX=500
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./n8n/data:/home/node/.n8n
+      - ./n8n/workflows:/workflows
+    networks:
+      - damage_net
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: damage_postgres
+    mem_limit: 300m
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-n8n}
+      - POSTGRES_USER=${POSTGRES_USER:-n8n}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-n8n}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - damage_net
+
+networks:
+  damage_net:
+    driver: bridge
+
+volumes:
+  postgres_data:

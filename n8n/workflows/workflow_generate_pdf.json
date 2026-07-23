@@ -1,0 +1,77 @@
+{
+  "id": "wf02GeneratePdfRprt",
+  "name": "02 - Generate PDF",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-pdf",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "pdf-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/pdf/generate-b64",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "findings",         "value": "={{ $json.body.findings }}" },
+            { "name": "annotated_images", "value": "={{ $json.body.annotated_images ?? [] }}" },
+            { "name": "vehicle_info",     "value": "={{ $json.body.vehicle_info ?? '' }}" },
+            { "name": "source_type",      "value": "={{ $json.body.source_type ?? null }}" }
+          ]
+        },
+        "options": { "timeout": 60000 }
+      },
+      "id": "pdf-generate",
+      "name": "Generate PDF Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ pdf_base64: $json.pdf_base64 }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/json" }
+            ]
+          }
+        }
+      },
+      "id": "pdf-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [710, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Generate PDF Backend", "type": "main", "index": 0 }]
+      ]
+    },
+    "Generate PDF Backend": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

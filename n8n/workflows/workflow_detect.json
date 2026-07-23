@@ -1,0 +1,73 @@
+{
+  "id": "wf01DetectKendaraan",
+  "name": "01 - Deteksi Kendaraan",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "detect",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "detect-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/inference/base64",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "files_base64",  "value": "={{ $json.body.files_base64 }}" },
+            { "name": "filenames",     "value": "={{ $json.body.filenames }}" },
+            { "name": "content_types", "value": "={{ $json.body.content_types }}" },
+            { "name": "vehicle_info", "value": "={{ $json.body.vehicle_info ?? '' }}" },
+            { "name": "email",        "value": "={{ $json.body.email ?? '' }}" }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "detect-inference",
+      "name": "Inference Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "detect-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [710, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Inference Backend", "type": "main", "index": 0 }]
+      ]
+    },
+    "Inference Backend": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

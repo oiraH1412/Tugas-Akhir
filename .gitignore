@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# Environment secrets
+.env
+*.env.local
+
+# Docker / logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# n8n runtime data (credentials, execution history)
+n8n/data/
+
+# Uploads / generated reports (runtime artifacts)
+backend/uploads/
+frontend/uploads/
+*.pdf
+
+# Streamlit secrets
+frontend/.streamlit/secrets.toml
+
+# Extra model weights (only the active v7 model is tracked)
+backend/app/ml/weights/*.pt
+backend/app/ml/weights/*.pth
+backend/app/ml/weights/*.onnx
+!backend/app/ml/weights/damage_yolov8_v7.pt

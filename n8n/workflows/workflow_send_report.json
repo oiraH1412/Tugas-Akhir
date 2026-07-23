@@ -1,0 +1,128 @@
+{
+  "id": "wf03SendReportEmail",
+  "name": "03 - Kirim Laporan (PDF + Email)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send-report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "report-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/pdf/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "findings",         "value": "={{ $json.body.findings }}" },
+            { "name": "annotated_images", "value": "={{ $json.body.annotated_images ?? [] }}" },
+            { "name": "vehicle_info",     "value": "={{ $json.body.vehicle_info ?? '' }}" },
+            { "name": "source_type",      "value": "={{ $json.body.source_type ?? null }}" }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "report-get-pdf",
+      "name": "Generate PDF Binary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const pdfBinary = $input.first().binary;\nconst body = $('Webhook').item.json.body;\nconst findings = body.findings || [];\nconst vehicle_info = body.vehicle_info || '';\nconst to_email = body.to_email || '';\n\nconst total = findings.length;\nconst ringan = findings.filter(f => f.severity === 'ringan').length;\nconst sedang = findings.filter(f => f.severity === 'sedang').length;\nconst berat  = findings.filter(f => f.severity === 'berat').length;\n\nconst rows = findings.map(f => `<tr>\n  <td style=\"padding:7px 10px;border:1px solid #ddd\">${String(f.damage_type||'').replace(/\\b\\w/g,c=>c.toUpperCase())}</td>\n  <td style=\"padding:7px 10px;border:1px solid #ddd\">${String(f.severity||'').toUpperCase()}</td>\n  <td style=\"padding:7px 10px;border:1px solid #ddd\">${f.severity_label||''}</td>\n  <td style=\"padding:7px 10px;border:1px solid #ddd\">${((f.confidence||0)*100).toFixed(0)}%</td>\n</tr>`).join('');\n\nconst detailTable = findings.length > 0\n  ? `<h3 style=\"margin-top:20px\">Detail Kerusakan</h3><table style=\"width:100%;border-collapse:collapse\"><tr style=\"background:#f1f3f4\"><th style=\"padding:7px 10px;text-align:left;border:1px solid #ddd\">Jenis</th><th style=\"padding:7px 10px;text-align:left;border:1px solid #ddd\">Tingkat</th><th style=\"padding:7px 10px;text-align:left;border:1px solid #ddd\">Keterangan</th><th style=\"padding:7px 10px;text-align:left;border:1px solid #ddd\">Kepercayaan</th></tr>${rows}</table>`\n  : '<p style=\"color:green\">&#10003; Tidak ada kerusakan terdeteksi pada kendaraan.</p>';\n\nconst html = `<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#333;padding:20px\"><h2 style=\"color:#1a73e8;border-bottom:2px solid #1a73e8;padding-bottom:8px\">&#128663; Laporan Deteksi Kerusakan Kendaraan</h2><table style=\"width:100%;border-collapse:collapse;margin-bottom:16px\"><tr style=\"background:#f1f3f4\"><th style=\"padding:8px 10px;text-align:left;border:1px solid #ddd\">Keterangan</th><th style=\"padding:8px 10px;text-align:left;border:1px solid #ddd\">Nilai</th></tr><tr><td style=\"padding:7px 10px;border:1px solid #ddd\">Info Kendaraan</td><td style=\"padding:7px 10px;border:1px solid #ddd\">${vehicle_info||'-'}</td></tr><tr><td style=\"padding:7px 10px;border:1px solid #ddd\">Total Temuan</td><td style=\"padding:7px 10px;border:1px solid #ddd\"><strong>${total}</strong></td></tr><tr><td style=\"padding:7px 10px;border:1px solid #ddd\">&#128994; Ringan</td><td style=\"padding:7px 10px;border:1px solid #ddd\">${ringan}</td></tr><tr><td style=\"padding:7px 10px;border:1px solid #ddd\">&#128992; Sedang</td><td style=\"padding:7px 10px;border:1px solid #ddd\">${sedang}</td></tr><tr><td style=\"padding:7px 10px;border:1px solid #ddd\">&#128308; Berat</td><td style=\"padding:7px 10px;border:1px solid #ddd\">${berat}</td></tr></table>${detailTable}<p style=\"margin-top:24px;color:#888;font-size:12px;border-top:1px solid #eee;padding-top:12px\">Email ini dikirim dari sistem deteksi kerusakan kendaraan.</p></body></html>`;\n\nreturn [{ json: { html, to_email, vehicle_info }, binary: pdfBinary }];"
+      },
+      "id": "report-build-html",
+      "name": "Build Email HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [710, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "proyekhario@gmail.com",
+        "toEmail": "={{ $json.to_email }}",
+        "subject": "={{ 'Laporan Deteksi Kerusakan Kendaraan — ' + ($json.vehicle_info || '') }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "attachments": "data"
+        }
+      },
+      "id": "report-send-email",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [940, 300],
+      "credentials": {
+        "smtp": {
+          "id": "qb5sJf1ClEwJhGjr",
+          "name": "SMTP Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: 'ok', message: 'Email berhasil dikirim ke ' + $('Build Email HTML').item.json.to_email }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/json" }
+            ]
+          }
+        }
+      },
+      "id": "report-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1170, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Generate PDF Binary", "type": "main", "index": 0 }]
+      ]
+    },
+    "Generate PDF Binary": {
+      "main": [
+        [{ "node": "Build Email HTML", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build Email HTML": {
+      "main": [
+        [{ "node": "Send Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
